@@ -52,7 +52,7 @@ jobs:
 
       - name: Package
         run: |
-          TAG="main-$(git rev-parse --short HEAD)"
+          TAG="v0.11.0"
           python tools/package_release.py \
             --tag "$TAG" \
             --platform windows-x64 \

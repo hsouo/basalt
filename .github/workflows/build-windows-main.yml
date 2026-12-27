@@ -1,0 +1,68 @@
+name: Build Basalt Windows Main
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 360
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          repository: jesdga95/basalt
+          ref: main
+          persist-credentials: false
+
+      - name: Setup toolchain
+        uses: ./.github/actions/toolchain
+        with:
+          cuda-version: "13.0.2"
+          cache-key: windows-2022
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_TESTING=OFF
+          -DBASALT_MODELS=all
+          -DBASALT_PYTHON_ENV=OFF
+          -DBASALT_CUDA_RUNPATH=OFF
+          -DCMAKE_CUDA_ARCHITECTURES=120
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+
+      - name: Package
+        run: |
+          TAG="main-$(git rev-parse --short HEAD)"
+          python tools/package_release.py \
+            --tag "$TAG" \
+            --platform windows-x64 \
+            --out dist
+          git rev-parse HEAD > dist/commit.txt
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: basalt-windows-x64-sm120
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
